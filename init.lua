@@ -1055,32 +1055,55 @@ require('lazy').setup({
 
   { -- Highlight, edit, and navigate code
     'nvim-treesitter/nvim-treesitter',
-    branch = 'master',
+    branch = 'main',
+    lazy = false,
     build = ':TSUpdate',
-    main = 'nvim-treesitter.configs', -- Sets main module to use for opts
-    -- [[ Configure Treesitter ]] See `:help nvim-treesitter`
-    opts = {
-      ensure_installed = { 'bash', 'c', 'html', 'lua', 'markdown', 'vim', 'vimdoc', 'python' },
-      -- Autoinstall languages that are not installed
-      auto_install = true,
-      highlight = {
-        enable = true,
-        -- Some languages depend on vim's regex highlighting system (such as Ruby) for indent rules.
-        --  If you are experiencing weird indenting issues, add the language to
-        --  the list of additional_vim_regex_highlighting and disabled languages for indent.
-        additional_vim_regex_highlighting = { 'ruby' },
-        disable = function(lang, bufnr) -- Disable in files with more than 5K
-          return vim.api.nvim_buf_line_count(bufnr) > 5000 or lang == 'json'
+    config = function()
+      -- The legacy configs module is incompatible with Neovim 0.12's query API.
+      local treesitter = require 'nvim-treesitter'
+      treesitter.setup {}
+      treesitter.install { 'bash', 'c', 'html', 'lua', 'markdown', 'markdown_inline', 'vim', 'vimdoc', 'python' }
+      local available = treesitter.get_available()
+
+      vim.api.nvim_create_autocmd('FileType', {
+        group = vim.api.nvim_create_augroup('custom-treesitter', { clear = true }),
+        callback = function(event)
+          local bufnr = event.buf
+          local lang = vim.treesitter.language.get_lang(vim.bo[bufnr].filetype)
+          if not lang or not vim.list_contains(available, lang) then
+            return
+          end
+
+          local function attach()
+            if not vim.api.nvim_buf_is_loaded(bufnr) or vim.treesitter.language.get_lang(vim.bo[bufnr].filetype) ~= lang then
+              return
+            end
+            if vim.api.nvim_buf_line_count(bufnr) <= 5000 and lang ~= 'json' then
+              vim.treesitter.start(bufnr, lang)
+              if lang == 'ruby' then
+                vim.bo[bufnr].syntax = 'ruby'
+              end
+            else
+              vim.treesitter.stop(bufnr)
+            end
+            if lang ~= 'ruby' and vim.treesitter.query.get(lang, 'indents') then
+              vim.bo[bufnr].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+            end
+          end
+
+          if vim.list_contains(treesitter.get_installed 'parsers', lang) then
+            attach()
+          else
+            -- Keep automatic installation without blocking the editor.
+            treesitter.install({ lang }):await(vim.schedule_wrap(function(err)
+              if not err and vim.list_contains(treesitter.get_installed 'parsers', lang) then
+                attach()
+              end
+            end))
+          end
         end,
-      },
-      indent = { enable = true, disable = { 'ruby' } },
-    },
-    -- There are additional nvim-treesitter modules that you can use to interact
-    -- with nvim-treesitter. You should go explore a few and see what interests you:
-    --
-    --    - Incremental selection: Included, see `:help nvim-treesitter-incremental-selection-mod`
-    --    - Show your current context: https://github.com/nvim-treesitter/nvim-treesitter-context
-    --    - Treesitter + textobjects: https://github.com/nvim-treesitter/nvim-treesitter-textobjects
+      })
+    end,
   },
 
   -- The following two comments only work if you have downloaded the kickstart repo, not just copy pasted the

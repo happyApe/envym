@@ -229,6 +229,32 @@ return {
       { '<leader>cd', '<cmd>ClaudeCodeDiffDeny<cr>', desc = 'Deny diff' },
     },
   },
+  {
+    'olimorris/codecompanion.nvim',
+    dependencies = { 'nvim-lua/plenary.nvim', 'nvim-treesitter/nvim-treesitter' },
+    opts = {
+      adapters = {
+        acp = {
+          codex = function()
+            return require('codecompanion.adapters').extend('codex', {
+              commands = {
+                default = { '/opt/homebrew/lib/node_modules/@agentclientprotocol/codex-acp/dist/index.js' },
+              },
+              defaults = { auth_method = 'chatgpt' },
+            })
+          end,
+        },
+      },
+      interactions = {
+        chat = { adapter = 'codex' },
+      },
+    },
+    keys = {
+      { '<C-.>', '<cmd>CodeCompanionChat Toggle<cr>', desc = 'Toggle Codex chat', mode = { 'n', 'x' } },
+      { '<leader>xa', '<cmd>CodeCompanionActions<cr>', desc = 'Codex actions', mode = { 'n', 'x' } },
+      { '<leader>xs', '<cmd>CodeCompanionChat Add<cr>', desc = 'Add selection to Codex', mode = 'x' },
+    },
+  },
   { -- Custom Theme inspired from original VIM
     'EdenEast/nightfox.nvim', -- colorscheme
     opts = {
